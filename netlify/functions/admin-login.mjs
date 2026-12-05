@@ -19,7 +19,8 @@ export default async (request) => {
   }
   const expires = Date.now() + 8 * 60 * 60 * 1000;
   const signature = signSession(expires);
+  const secureFlag = new URL(request.url).protocol === "https:" ? "; Secure" : "";
   return Response.json({ ok: true }, {
-    headers: { "set-cookie": `profile_admin=${expires}.${signature}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=28800`, "cache-control": "no-store" }
+    headers: { "set-cookie": `profile_admin=${expires}.${signature}; HttpOnly${secureFlag}; SameSite=Strict; Path=/; Max-Age=28800`, "cache-control": "no-store" }
   });
 };

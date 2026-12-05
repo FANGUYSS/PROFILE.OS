@@ -2,17 +2,20 @@
 
 A phone-like personal operating system wrapped around the original interactive developer portfolio. Built with Next.js 15, React 19, TypeScript and Motion.
 
-## Phase 2 — phone experience
+## Phase 2+ — phone experience & interactive upgrades
 
-- Boot → lock screen → swipe-to-unlock → clean wallpaper-only home → swipe up to widgets → swipe up again to the app drawer.
-- Home screen intentionally has no app grid or profile tile; the wallpaper is the main experience.
+- Boot → lock screen (interactive drag-to-unlock, working flashlight & camera shortcuts) → clean wallpaper-only home → swipe left to widgets → swipe up to the app drawer → double-tap home bar for Recent App Switcher.
+- Dynamic Island live pill at the top showing Now Playing equalizer/controls, active Lighter burn status, torch state, and quick notification banners.
+- Home screen intentionally stays uncluttered; the wallpaper is the main experience with quick access pills and glass dock.
 - Widgets include a live 12-hour clock, date/calendar, local weather (browser location permission required), and the exact Lanyard presence card for Discord user `1237229822371958908`.
 - App drawer presents all built-in and custom apps in one vertically scrollable page; no folders or pagination.
+- **Virtual Lighter app**: pops up a draggable Zippo-style lighter that lets you press, hold, and drag live fire across any portfolio card, text, webpage preview, or video with real-time canvas fire/smoke/char effects and procedural Web Audio burning & crackle sound effects (with one-tap Heal/Extinguish).
+- **Built-in utility apps**: Notes (localStorage scratchpad), Calculator, Camera (live webcam or studio simulator with filters, zoom & capture), and Mini Browser (with interactive page & video loop showcase).
 - Separate bundled video wallpapers for lock and home screens, with fallback posters.
-- Gesture navigation, animated page transitions, notifications and a simulated quick-settings panel.
-- Adaptive dark/light appearance, brightness and volume controls.
-- Refined interactive terminal: ASCII banner, command history, arrow-key history navigation, Tab autocomplete, quick command chips, terminal palettes and easter eggs. Portfolio commands print information in the terminal; use `open <app>` for explicit app navigation.
-- Portfolio apps for About, Projects, Skills, Experience, Social, GitHub, YouTube, Settings and Music.
+- Gesture navigation, spring-animated page transitions, sound effects, notifications, and an upgraded quick-settings Control Centre with inline media player.
+- Adaptive dark/light appearance (persisted locally for visitors, with admin-published global defaults), brightness, and volume controls.
+- Refined interactive terminal: ASCII banner, command history, arrow-key history navigation, Tab autocomplete, quick command chips, terminal palettes, synced `nowplaying` status, and easter eggs (`lighter`, `burn`, `extinguish`, `notes`, `calc`, `camera`, `browser`, `dark`, `light`). Portfolio commands print information in the terminal; use `open <app>` for explicit app navigation.
+- Portfolio apps for About, Projects, Skills, Experience, Social, GitHub, YouTube, Settings, Music, Notes, Calculator, Camera, Browser, and Lighter.
 - Lanyard presence card is embedded directly from `lanyard.cnrad.dev`; live status text also refreshes through the public Lanyard API.
 - Shared local audio player includes the bundled tracks Night Changes, Finding Her and Dil Tu Jaan Tu, plus admin-uploaded tracks.
 
@@ -33,7 +36,7 @@ Open http://localhost:3000.
 |---|---|
 | Identity | `whoami`, `about`, `experience`, `contact`, `discord` |
 | Portfolio | `projects`, `skills`, `stack`, `social`, `socials`, `github` |
-| System | `help`, `clear`, `home`, `date`, `history`, `ls`, `pwd`, `status`, `neofetch` |
+| System & Apps | `help`, `clear`, `home`, `switcher`, `date`, `history`, `ls`, `pwd`, `status`, `neofetch`, `notes`, `calc`, `camera`, `browser`, `lighter`, `extinguish`, `dark`, `light` |
 | Navigation | `open <app>`, `visit <url>` |
 | Media | `music`, `play`, `pause`, `resume`, `next`, `previous`, `nowplaying` |
 | Showcase & extras | `showcase`, `aesthetic`, `theme`, `ascii`, `coffee`, `fortune`, `fortytwo`, `konami`, `matrix`, `secret`, `sudo` |
