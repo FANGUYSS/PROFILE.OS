@@ -12,7 +12,6 @@ import {
   ScanFace,
   SkipBack,
   SkipForward,
-  Sparkles,
   Timer,
   X,
 } from "lucide-react";
@@ -133,7 +132,7 @@ export default function DynamicIsland({
             >
               <div className="islandExpandedTop">
                 <span className="islandTag">
-                  <Sparkles size={11} /> PROFILE.OS LIVE
+                  <span className="islandLiveDot" /> PROFILE.OS
                 </span>
                 <button
                   type="button"

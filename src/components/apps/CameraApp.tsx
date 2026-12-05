@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, RefreshCw, Sparkles } from "lucide-react";
+import { Camera, RefreshCw } from "lucide-react";
 import { soundEngine } from "@/lib/sound";
 
 type FilterMode = "normal" | "noir" | "cyber" | "warm";
@@ -116,7 +116,7 @@ export default function CameraApp() {
         {!liveReady && (
           <div className="cameraSimFeed" style={{ transform: `scale(${zoom})` }}>
             <div className="cameraReticle" />
-            <Sparkles size={22} />
+            <Camera size={22} />
             <small>{fallbackReason}</small>
           </div>
         )}

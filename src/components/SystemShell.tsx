@@ -108,7 +108,6 @@ interface SwipeNotificationProps {
   customIcons: Record<string, string>;
   onOpen: (item: NotificationItem) => void;
   onDismiss: (id: number) => void;
-  compact?: boolean;
 }
 
 function SwipeNotificationCard({
@@ -116,7 +115,6 @@ function SwipeNotificationCard({
   customIcons,
   onOpen,
   onDismiss,
-  compact = false,
 }: SwipeNotificationProps) {
   const draggedRef = useRef(false);
 
@@ -141,7 +139,7 @@ function SwipeNotificationCard({
           draggedRef.current = false;
         }, 50);
       }}
-      className={`notificationCard ${compact ? "lockNotifCard" : ""}`}
+      className="notificationCard"
       onClick={() => {
         if (draggedRef.current) return;
         onOpen(item);
@@ -301,8 +299,8 @@ export default function SystemShell() {
       {
         id: 101,
         app: "Terminal",
-        title: "Starship shell ready",
-        message: "Tap to open Terminal · Try 'neofetch', 'prompt' or 'lighter'",
+        title: "fanguyss@profile-os",
+        message: "Shell session ready · ~/Projects/PROFILE.OS",
         time: nowLabel,
         target: "terminal",
       },
@@ -310,15 +308,15 @@ export default function SystemShell() {
         id: 102,
         app: "Projects",
         title: "FANGUYSS / PROFILE.OS",
-        message: "Tap to browse live GitHub repositories & updates",
+        message: "Repositories synced from GitHub",
         time: nowLabel,
         target: "projects",
       },
       {
         id: 103,
         app: "Notes",
-        title: "Welcome scratchpad",
-        message: "New: Arcade (Snake & 2048), Focus Timer & Sketchpad added",
+        title: "Pinned Note",
+        message: "Welcome to PROFILE.OS",
         time: nowLabel,
         target: "notes",
       },
@@ -461,7 +459,9 @@ export default function SystemShell() {
         if (typeof cfg.volume === "number") setVolume(cfg.volume);
         if (cfg.lockWallpaper) setLockWallpaper(cfg.lockWallpaper);
         if (cfg.homeWallpaper) setHomeWallpaper(cfg.homeWallpaper);
-        if (cfg.customIcons) setCustomIcons(cfg.customIcons);
+        if (cfg.customIcons && Number(cfg.iconPackVersion) >= 2) {
+          setCustomIcons(cfg.customIcons);
+        }
         if (Array.isArray(cfg.customApps)) setCustomApps(cfg.customApps);
         if (Array.isArray(cfg.customSongs)) setCustomSongs(cfg.customSongs);
         if (cfg.lockMedia) setCustomLockSrc(cfg.lockMedia);
@@ -516,6 +516,7 @@ export default function SystemShell() {
           lockWallpaper,
           homeWallpaper,
           customIcons,
+          iconPackVersion: 2,
           customApps,
           customSongs,
           lockMedia: customLockSrc,
@@ -1148,10 +1149,27 @@ export default function SystemShell() {
 
       <div className="grain" />
 
-      <header className="statusBar">
-        <span className="statusTime">{timeText}</span>
+      {screen !== "boot" && (
+        <>
+          <header className="statusBar">
+            <span className="statusTime">{timeText}</span>
 
-        {screen !== "boot" && (
+            <span className="statusRight">
+              {toggles.airplane ? (
+                <Plane size={14} />
+              ) : (
+                <>
+                  <Signal size={14} className={!toggles.data ? "dimIcon" : ""} />
+                  {toggles.wifi && <Wifi size={14} />}
+                </>
+              )}
+              <span className="batteryChip" title="Battery status">
+                {batteryCharging ? <BatteryCharging size={15} /> : <Battery size={15} />}
+                <small>{batteryLevel ?? 94}%</small>
+              </span>
+            </span>
+          </header>
+
           <DynamicIsland
             activeSong={activeSong}
             isPlaying={isPlaying}
@@ -1180,23 +1198,8 @@ export default function SystemShell() {
             unlockPulse={unlockPulse}
             customIcons={customIcons}
           />
-        )}
-
-        <span className="statusRight">
-          {toggles.airplane ? (
-            <Plane size={14} />
-          ) : (
-            <>
-              <Signal size={14} className={!toggles.data ? "dimIcon" : ""} />
-              {toggles.wifi && <Wifi size={14} />}
-            </>
-          )}
-          <span className="batteryChip" title="Battery status">
-            {batteryCharging ? <BatteryCharging size={15} /> : <Battery size={15} />}
-            <small>{batteryLevel ?? 94}%</small>
-          </span>
-        </span>
-      </header>
+        </>
+      )}
 
       {/* Floating Volume / Brightness iOS HUD Pill */}
       <AnimatePresence>
@@ -1276,24 +1279,6 @@ export default function SystemShell() {
               <div>{timeText}</div>
               <p>{dateText}</p>
             </div>
-
-            {/* Interactive Lock Screen Notifications */}
-            {notifications.length > 0 && (
-              <div className="lockNotifStack" aria-label="Lock screen notifications">
-                <AnimatePresence>
-                  {notifications.slice(0, 2).map((item) => (
-                    <SwipeNotificationCard
-                      key={item.id}
-                      item={item}
-                      customIcons={customIcons}
-                      onOpen={handleOpenNotification}
-                      onDismiss={dismissNotification}
-                      compact
-                    />
-                  ))}
-                </AnimatePresence>
-              </div>
-            )}
 
             <div className="lockBottom">
               <div className="lockShortcuts">
@@ -2331,15 +2316,17 @@ export default function SystemShell() {
         restoreSignal={restoreSignal}
       />
 
-      <button
-        type="button"
-        className="edgeHandle"
-        aria-label="Open notifications"
-        onClick={() => {
-          soundEngine.playTap();
-          setPanel(panel ? null : "notifications");
-        }}
-      />
+      {screen !== "boot" && (
+        <button
+          type="button"
+          className="edgeHandle"
+          aria-label="Open notifications"
+          onClick={() => {
+            soundEngine.playTap();
+            setPanel(panel ? null : "notifications");
+          }}
+        />
+      )}
 
       {screen !== "boot" && screen !== "lock" && (
         <button

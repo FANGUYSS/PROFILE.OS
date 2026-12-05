@@ -3,6 +3,7 @@
 import type { WallpaperId } from "@/lib/wallpapers";
 import type { CustomApp, Song } from "@/lib/types";
 import { Flame, RotateCcw } from "lucide-react";
+import AppIcon from "@/components/AppIcon";
 
 interface SettingsAppProps {
   dark: boolean;
@@ -216,11 +217,7 @@ export default function SettingsApp(props: SettingsAppProps) {
             {[...BUILTIN_ICON_NAMES, ...customApps.map((a) => a.name)].map((name) => (
               <div className="iconStudioRow" key={name}>
                 <div className="iconStudioPreview">
-                  {customIcons[name] ? (
-                    <img src={customIcons[name]} alt="" />
-                  ) : (
-                    <span>{name.slice(0, 1)}</span>
-                  )}
+                  <AppIcon name={name} customUrl={customIcons[name]} size="sm" />
                   <strong>{name}</strong>
                 </div>
                 <label className="uploadButton">

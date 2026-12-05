@@ -6,7 +6,7 @@ const store = getStore("profile-os-global");
 const defaults = {
   dark: true, brightness: 85, volume: 65,
   lockWallpaper: "nocturne", homeWallpaper: "aurora",
-  customIcons: {}, customApps: [], customSongs: [],
+  customIcons: {}, iconPackVersion: 1, customApps: [], customSongs: [],
   lockMedia: null, homeMedia: null, bootMedia: null,
   updatedAt: null
 };
@@ -23,7 +23,7 @@ export default async (request) => {
   if (!(await isAdminRequest(request))) return Response.json({ error: "Unauthorized" }, { status: 401 });
   let incoming;
   try { incoming = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
-  const allowed = ["dark","brightness","volume","lockWallpaper","homeWallpaper","customIcons","customApps","customSongs","lockMedia","homeMedia","bootMedia"];
+  const allowed = ["dark","brightness","volume","lockWallpaper","homeWallpaper","customIcons","iconPackVersion","customApps","customSongs","lockMedia","homeMedia","bootMedia"];
   const current = { ...defaults, ...(await store.get("config", { type: "json" }) || {}) };
   for (const key of allowed) {
     if (!(key in incoming)) continue;

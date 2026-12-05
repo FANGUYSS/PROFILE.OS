@@ -139,11 +139,7 @@ export default function TerminalApp({
   const [entries, setEntries] = useState<Entry[]>([
     {
       output:
-        "   ___________________________\n  < Welcome to PROFILE.OS!! >\n   ---------------------------\n          \\    .::!!!!!!!:.\n           \\  .:!!!!!!!!!!!!\n     .!!!!::. .:!!!!!!!!!UWWW$$$\n    :$$NWX!!: .:!!!!!!XUWW$$$$$$$P\n    $$$$$##WX!: .<!!!!UW$$$$\" $$$$\n    $$$$$  $$$UX :!!UW$$$$$$$ 4$$*\n    ^$$$B  $$$$\\ $$$$$$$$$$$$ d$R\"",
-      tone: "accent",
-    },
-    {
-      output: "Starship + HexShell prompt active · Type 'help' or 'prompt' to switch style.",
+        "PROFILE.OS · interactive developer shell\nStarship & HexShell prompts · Type 'help' or 'prompt' to switch.",
       tone: "good",
     },
   ]);
