@@ -60,12 +60,19 @@ const BUILTIN_ICON_NAMES = [
   "Calculator",
   "Camera",
   "Browser",
+  "Arcade",
+  "Focus",
+  "Sketch",
   "Lighter",
   "Settings",
   "YouTube",
   "GitHub",
   "Instagram",
   "Email",
+  "Spotify",
+  "CodePen",
+  "Discord",
+  "Source",
 ];
 
 export default function SettingsApp(props: SettingsAppProps) {

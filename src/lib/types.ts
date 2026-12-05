@@ -13,6 +13,9 @@ export type AppScreen =
   | "calculator"
   | "camera"
   | "browser"
+  | "arcade"
+  | "focus"
+  | "sketch"
   | "github"
   | "youtube";
 
@@ -35,6 +38,7 @@ export interface CustomApp {
 
 export interface NotificationItem {
   id: number;
+  app: string;
   title: string;
   message: string;
   time: string;
@@ -91,6 +95,9 @@ export const APP_TITLES: Record<AppScreen, string> = {
   calculator: "Calculator",
   camera: "Camera",
   browser: "Browser",
+  arcade: "Arcade",
+  focus: "Focus",
+  sketch: "Sketch",
   github: "GitHub",
   youtube: "YouTube",
 };

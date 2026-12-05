@@ -1,13 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, ChevronRight, Terminal as TerminalIcon } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Plus, Terminal as TerminalIcon } from "lucide-react";
 import type { AppScreen } from "@/lib/types";
 import { soundEngine } from "@/lib/sound";
 
 type AppTarget = "home" | "switcher" | AppScreen;
+type PromptStyle = "starship" | "hexshell";
+
 type Entry = {
   command?: string;
+  cwd?: string;
+  promptUsed?: PromptStyle;
   output: string;
   tone?: "muted" | "good" | "accent" | "warn" | "error";
 };
@@ -34,8 +38,10 @@ const COMMANDS = [
   "history",
   "ls",
   "pwd",
+  "cd",
   "neofetch",
   "status",
+  "prompt",
   "ascii",
   "showcase",
   "aesthetic",
@@ -64,6 +70,9 @@ const COMMANDS = [
   "calc",
   "camera",
   "browser",
+  "arcade",
+  "focus",
+  "sketch",
 ];
 
 const ALIASES: Record<string, string> = {
@@ -74,18 +83,22 @@ const ALIASES: Record<string, string> = {
   cv: "experience",
   socials: "social",
   lsll: "ls",
+  dir: "ls",
   now: "nowplaying",
   cls: "clear",
   q: "home",
   calculator: "calc",
   fire: "lighter",
+  snake: "arcade",
+  timer: "focus",
+  draw: "sketch",
 };
 
 const SKILLS = [
   "JavaScript / TypeScript",
   "React / Next.js",
   "Node.js",
-  "HTML / CSS",
+  "HTML / CSS / WebGL",
   "Git / GitHub",
   "Discord bot development",
   "API integration",
@@ -121,32 +134,112 @@ export default function TerminalApp({
   discordSummary,
   batteryLevel,
 }: TerminalAppProps) {
+  const [promptStyle, setPromptStyle] = useState<PromptStyle>("starship");
+  const [cwd, setCwd] = useState("~/Projects/PROFILE.OS");
   const [entries, setEntries] = useState<Entry[]>([
     {
       output:
-        "  ███████╗ ██████╗ ███████╗\n  ██╔════╝██╔═══██╗██╔════╝\n  █████╗  ██║   ██║███████╗\n  ██╔══╝  ██║   ██║╚════██║\n  ██║     ╚██████╔╝███████║\n  ╚═╝      ╚═════╝ ╚══════╝",
+        "   ___________________________\n  < Welcome to PROFILE.OS!! >\n   ---------------------------\n          \\    .::!!!!!!!:.\n           \\  .:!!!!!!!!!!!!\n     .!!!!::. .:!!!!!!!!!UWWW$$$\n    :$$NWX!!: .:!!!!!!XUWW$$$$$$$P\n    $$$$$##WX!: .<!!!!UW$$$$\" $$$$\n    $$$$$  $$$UX :!!UW$$$$$$$ 4$$*\n    ^$$$B  $$$$\\ $$$$$$$$$$$$ d$R\"",
       tone: "accent",
     },
-    { output: "PROFILE.OS · interactive developer console", tone: "good" },
-    { output: "A personal workspace by FANGUYSS. Type 'help' to explore.", tone: "muted" },
+    {
+      output: "Starship + HexShell prompt active · Type 'help' or 'prompt' to switch style.",
+      tone: "good",
+    },
   ]);
   const [value, setValue] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [themeIndex, setThemeIndex] = useState(0);
+  const [clockLabel, setClockLabel] = useState("12:00 AM");
   const inputRef = useRef<HTMLInputElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
-  const themes = ["Violet / Cyan", "Matrix Green", "Amber Terminal", "Arctic Blue"];
+
+  const themes = ["Starship Dark", "Matrix Green", "Amber Glow", "Arctic Blue"];
   const paletteClass = ["term-violet", "term-green", "term-amber", "term-blue"][themeIndex];
+
+  useEffect(() => {
+    setClockLabel(
+      new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    );
+  }, [entries.length]);
 
   useEffect(() => {
     outputRef.current?.scrollTo({ top: outputRef.current.scrollHeight, behavior: "smooth" });
   }, [entries]);
 
   const suggestions = useMemo(
-    () => ["help", "neofetch", "lighter", "projects", "skills", "music", "camera"],
+    () => ["help", "neofetch", "ls", "prompt", "lighter", "arcade", "focus", "music"],
     []
   );
+
+  const renderPrompt = (style: PromptStyle, path: string, cmdText?: string, isInput = false) => {
+    if (style === "hexshell") {
+      return (
+        <div className="hexPromptWrap">
+          <div className="hexBar">
+            <span className="hexSeg hexUser">⚡ fanguyss@HexShell</span>
+            <span className="hexSeg hexPath">{path}</span>
+            <span className="hexSeg hexTime">{clockLabel}</span>
+            <span className="hexSeg hexGit">⎇ main</span>
+          </div>
+          <div className="starInputRow">
+            <span className="hexRocket">🚀 ›</span>
+            {isInput ? (
+              <>
+                <input
+                  ref={inputRef}
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                  onKeyDown={onKeyDown}
+                  placeholder="type a command…"
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <i className="terminalCursor" />
+              </>
+            ) : (
+              <span className="termCmdText">{cmdText}</span>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="starPromptWrap">
+        <div className="starMetaRow">
+          <span className="starDir">{path}</span>
+          <span className="starMuted">on</span>
+          <span className="starBranch">⎇ main [✓]</span>
+          <span className="starMuted">via</span>
+          <span className="starNode">⬢ next@15</span>
+          <span className="starTook">took 8ms</span>
+        </div>
+        <div className="starInputRow">
+          <span className="starArrow">➜</span>
+          {isInput ? (
+            <>
+              <input
+                ref={inputRef}
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                onKeyDown={onKeyDown}
+                placeholder="type a command…"
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <i className="terminalCursor" />
+            </>
+          ) : (
+            <span className="termCmdText">{cmdText}</span>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   const execute = (raw: string) => {
     const entered = raw.trim();
@@ -172,44 +265,42 @@ export default function TerminalApp({
     switch (cmd) {
       case "help":
         output =
-          "PROFILE.OS COMMAND INDEX\n\nIDENTITY\n  whoami, about, experience, contact, discord\nWORK\n  projects, skills, stack, github\nSOCIAL\n  social, socials\nSYSTEM & APPS\n  help, clear, home, switcher, date, history, ls, pwd, status, neofetch\n  notes, calc, camera, browser, lighter, extinguish, dark, light\nNAVIGATION\n  open <app>, visit <url>\nMEDIA\n  music, play, pause, resume, next, previous, nowplaying\nEXTRAS\n  ascii, showcase, coffee, fortune, fortytwo, konami, matrix, secret, sudo, theme\n\nKEYBOARD  ↑ / ↓ history · Tab autocomplete · Enter run · Esc blur";
+          "PROFILE.OS COMMAND INDEX\n\nIDENTITY\n  whoami, about, experience, contact, discord\nWORK\n  projects, skills, stack, github\nAPPS & TOOLS\n  notes, calc, camera, browser, arcade, focus, sketch, lighter, extinguish\nSYSTEM\n  help, clear, ls, cd <dir>, pwd, date, status, neofetch, prompt, theme, dark, light\nMEDIA\n  music, play, pause, resume, next, previous, nowplaying\n\nKEYBOARD  ↑ / ↓ history · Tab autocomplete · Enter run";
         tone = "accent";
         break;
       case "whoami":
       case "about":
         output =
-          "FANGUYSS / INDEPENDENT BUILDER\n\n“I design software that stays out of the way.”\nI build web products, developer tools, Discord bots and experiments that make the internet more useful.\n\nCurrently focused on PROFILE.OS, open-source tools and learning by shipping.";
+          "FANGUYSS / INDEPENDENT BUILDER\n\n“I design software that stays out of the way.”\nBuilding web products, developer tools, Discord bots, and interactive OS interfaces.";
         tone = "good";
         break;
       case "projects":
         output =
-          "GITHUB / PUBLIC REPOSITORIES\n\nThe Projects app automatically fetches public repositories from:\nhttps://github.com/FANGUYSS\n\nUse `open projects` to view repository cards, descriptions, languages and stars here in PROFILE.OS.";
+          "GITHUB / PUBLIC REPOSITORIES\nSource: https://github.com/FANGUYSS\nRun `open projects` to browse live repository cards.";
         tone = "accent";
         break;
       case "skills":
       case "stack":
         output =
-          "TOOLBOX / CURRENTLY EXPLORING\n" +
-          SKILLS.map((s, i) => `  ${String(i + 1).padStart(2, "0")}  ${s}`).join("\n") +
-          "\n\nLearning by shipping, breaking, and rebuilding.";
+          "TOOLBOX\n" +
+          SKILLS.map((s, i) => `  ${String(i + 1).padStart(2, "0")}  ${s}`).join("\n");
         break;
       case "experience":
         output =
-          "BUILD LOG / LEARNING IN PUBLIC\n  NOW          PROFILE.OS — personal web operating system\n  RECENT       Web apps, Discord bots and music systems\n  TOOLING      Linux, Termux, GitHub and deployment workflows\n  ALWAYS       Learning, shipping, debugging and iterating.";
+          "BUILD LOG\n  NOW      PROFILE.OS — personal web operating system\n  RECENT   Web apps, Discord bots, audio & WebGL toys\n  TOOLING  Linux, Termux, GitHub, Netlify Blobs";
         break;
       case "social":
       case "socials":
       case "contact":
         output =
-          "FIND ME ONLINE\n  GitHub     https://github.com/FANGUYSS\n  Website    https://fanguyss.me\n  YouTube    https://youtube.com/@fanguyss\n  Instagram  https://instagram.com/fanguyss\n  Email      fanguyss523@gmail.com\n\nFor collaboration, reach out through GitHub or email.";
+          "FIND ME ONLINE\n  GitHub     https://github.com/FANGUYSS\n  Website    https://fanguyss.me\n  YouTube    https://youtube.com/@fanguyss\n  Instagram  https://instagram.com/fanguyss\n  Email      fanguyss523@gmail.com";
         break;
       case "discord":
-        output = `DISCORD PRESENCE\n  Provider: Lanyard API\n  User ID:  1237229822371958908\n  Status:   ${discordSummary}`;
+        output = `DISCORD PRESENCE (Lanyard)\n  User ID: 1237229822371958908\n  Status:  ${discordSummary}`;
         tone = "warn";
         break;
       case "github":
-        output =
-          "GITHUB / FANGUYSS\n  https://github.com/FANGUYSS\n  Public repositories are fetched automatically in the Projects app.\n  Use `open github` to view your GitHub card or `open projects` to inspect all repos.";
+        output = "GITHUB / FANGUYSS\n  https://github.com/FANGUYSS\n  Use `open github` or `open projects`.";
         tone = "accent";
         break;
       case "date":
@@ -217,21 +308,54 @@ export default function TerminalApp({
         tone = "good";
         break;
       case "pwd":
-        output = "/home/fanguyss";
+        output = cwd.replace("~", "/home/fanguyss");
         break;
+      case "cd": {
+        const nextDir = args[0] || "~/Projects/PROFILE.OS";
+        const resolved =
+          nextDir === "~"
+            ? "~"
+            : nextDir === ".."
+              ? "~/Projects"
+              : nextDir.startsWith("~")
+                ? nextDir
+                : `${cwd}/${nextDir.replace(/\/$/, "")}`;
+        setCwd(resolved);
+        output = "";
+        tone = "good";
+        break;
+      }
       case "ls":
         output =
-          "about.md  projects/  skills/  experience.log  socials/  music/  notes/  lighter.app  README.md";
+          "Mode          LastWriteTime      Length  Name\n" +
+          "----          -------------      ------  ----\n" +
+          "d-----        12/06/2026         <dir>   src/\n" +
+          "d-----        12/06/2026         <dir>   netlify/\n" +
+          "-a----        12/06/2026          4.2K   LighterOverlay.tsx\n" +
+          "-a----        12/06/2026          3.1K   ArcadeApp.tsx\n" +
+          "-a----        12/06/2026          2.4K   FocusApp.tsx\n" +
+          "-a----        12/06/2026          2.8K   README.md";
+        tone = "good";
         break;
+      case "prompt": {
+        const nextStyle: PromptStyle = promptStyle === "starship" ? "hexshell" : "starship";
+        setPromptStyle(nextStyle);
+        output = `Prompt theme switched → ${nextStyle === "starship" ? "Starship" : "HexShell Powerline"}`;
+        tone = "accent";
+        break;
+      }
       case "status":
-        output = `PROFILE.OS  [ ONLINE ]\n  Kernel       profile-os-web\n  Session      visitor (${dark ? "dark" : "light"} mode)\n  Battery      ${batteryLevel !== null ? `${batteryLevel}%` : "simulated"}\n  Presence     ${discordSummary}\n  Audio        ${isPlaying && activeSongName ? `Playing: ${activeSongName}` : activeSongName ? `Ready: ${activeSongName}` : "Playlist ready"}`;
+        output = `PROFILE.OS [ ONLINE ]\n  Session   visitor (${dark ? "dark" : "light"} mode)\n  Prompt    ${promptStyle}\n  Battery   ${batteryLevel !== null ? `${batteryLevel}%` : "simulated"}\n  Presence  ${discordSummary}\n  Audio     ${isPlaying && activeSongName ? `Playing: ${activeSongName}` : activeSongName || "Ready"}`;
         tone = "good";
         break;
       case "neofetch":
         output =
-          "        .--.          fanguyss@profile-os\n       |o_o |         --------------------\n       |:_/ |         OS: PROFILE.OS\n      //   \\ \\        Host: Web Runtime\n     (|     | )       Shell: profile-sh\n    /'\\_   _/`\\       Theme: " +
+          "        .--.          fanguyss@profile-os\n       |o_o |         --------------------\n       |:_/ |         OS: PROFILE.OS\n      //   \\ \\        Prompt: " +
+          (promptStyle === "starship" ? "Starship" : "HexShell") +
+          "\n     (|     | )       Theme: " +
           themes[themeIndex] +
-          ` (${dark ? "Dark" : "Light"})\n    \\___)=(___/       Stack: Next.js · React · TypeScript\n                      Mood: building something useful`;
+          ` (${dark ? "Dark" : "Light"})\n    /'\\_   _/` +
+          "`\\       Stack: Next.js 15 · React 19 · TS\n    \\___)=(___/       Live: https://fanguyss.me";
         tone = "accent";
         break;
       case "history":
@@ -243,7 +367,7 @@ export default function TerminalApp({
       case "visit": {
         const target = (args[0] || "").toLowerCase();
         if (target === "lighter" || target === "burn" || target === "fire") {
-          output = "Igniting virtual lighter overlay…";
+          output = "Igniting studio lighter…";
           tone = "warn";
           action = onOpenLighter;
           break;
@@ -266,6 +390,12 @@ export default function TerminalApp({
           calculator: "calculator",
           camera: "camera",
           browser: "browser",
+          arcade: "arcade",
+          snake: "arcade",
+          focus: "focus",
+          timer: "focus",
+          sketch: "sketch",
+          draw: "sketch",
         };
         if (map[target]) {
           output = `Opening ${target}…`;
@@ -276,26 +406,29 @@ export default function TerminalApp({
           action = () => window.open(target, "_blank", "noopener,noreferrer");
         } else {
           output =
-            "Usage: open <home|switcher|projects|about|skills|experience|social|music|notes|calc|camera|browser|lighter|settings|github|youtube>";
+            "Usage: open <home|projects|notes|calc|camera|browser|arcade|focus|sketch|lighter|music|settings>";
         }
         break;
       }
       case "lighter":
       case "burn":
-        output = "Flicking lighter open… Drag over any card or video to burn it.";
+        output = "Igniting lighter… Drag over anything to burn through it.";
         tone = "warn";
         action = onOpenLighter;
         break;
       case "extinguish":
       case "heal":
-        output = "Extinguishing flames and restoring scorched surfaces…";
+        output = "Extinguishing flames and restoring screen…";
         tone = "good";
         action = onRestoreBurn;
         break;
       case "notes":
       case "calc":
       case "camera":
-      case "browser": {
+      case "browser":
+      case "arcade":
+      case "focus":
+      case "sketch": {
         const appId: AppScreen = cmd === "calc" ? "calculator" : cmd;
         output = `Launching ${appId}…`;
         tone = "good";
@@ -329,14 +462,14 @@ export default function TerminalApp({
         break;
       case "next":
         onMediaCommand("next");
-        output = "Skipping to the next playlist track.";
+        output = "Skipping to next track.";
         break;
       case "previous":
         onMediaCommand("previous");
-        output = "Returning to the previous playlist track.";
+        output = "Returning to previous track.";
         break;
       case "nowplaying":
-        output = `${isPlaying ? "▶ NOW PLAYING" : "Ⅱ PAUSED"}: ${activeSongName || "No track selected"}\nUse play, pause, next, previous, or open music.`;
+        output = `${isPlaying ? "▶ NOW PLAYING" : "Ⅱ PAUSED"}: ${activeSongName || "No track selected"}`;
         tone = isPlaying ? "good" : "muted";
         break;
       case "dark":
@@ -357,11 +490,11 @@ export default function TerminalApp({
       case "showcase":
       case "aesthetic":
         output =
-          "PROFILE.OS VISUAL SYSTEM\n  01  NOCTURNE     deep ink · violet glow · soft grain\n  02  AURORA       warm haze · sea glass · atmospheric motion\n  03  TERMINAL     mono typography · phosphor accents\n  04  MOTION       spring physics · gesture navigation · dynamic island\n  Type theme to cycle terminal palettes, or dark/light for OS mode.";
+          "PROFILE.OS DESIGN\n  01  STARSHIP / HEXSHELL  powerline terminal prompts\n  02  SQUIRCLE SUITE       custom vector gradient app icons\n  03  PAPER BURN SHADER    fractal noise propagation lighter\n  04  SPRING PHYSICS       gesture lock, dynamic island & switcher";
         tone = "accent";
         break;
       case "ascii":
-        output = "     /\\_/\\\n    ( o.o )\n     > ^ <\n  just a curious cat in your terminal";
+        output = "     /\\_/\\\n    ( o.o )\n     > ^ <\n  curious terminal cat";
         tone = "accent";
         break;
       case "coffee":
@@ -386,7 +519,7 @@ export default function TerminalApp({
         break;
       case "matrix":
         output =
-          "01010111 01100001 01101011 01100101 00100000 01110101 01110000\nWake up, developer…\nThe terminal has you. Follow the white rabbit. 🐇";
+          "01010111 01100001 01101011 01100101 00100000 01110101 01110000\nWake up, developer… Follow the white rabbit. 🐇";
         tone = "good";
         break;
       case "secret":
@@ -402,14 +535,17 @@ export default function TerminalApp({
         tone = "error";
     }
 
-    setEntries((v) => [...v, { command: entered, output, tone }]);
+    setEntries((v) => [
+      ...v,
+      { command: entered, cwd, promptUsed: promptStyle, output, tone },
+    ]);
     setHistory((v) => [...v, entered]);
     setHistoryIndex(-1);
     setValue("");
     action?.();
   };
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Enter") {
       execute(value);
       return;
@@ -441,60 +577,59 @@ export default function TerminalApp({
       const matches = COMMANDS.filter((c) => c.startsWith(q));
       if (matches.length === 1) setValue(matches[0]);
       else if (matches.length > 1)
-        setEntries((v) => [...v, { command: value, output: matches.join("   "), tone: "accent" }]);
+        setEntries((v) => [...v, { command: value, cwd, promptUsed: promptStyle, output: matches.join("   "), tone: "accent" }]);
     }
     if (e.key === "Escape") inputRef.current?.blur();
-  };
+  }
 
   return (
     <div className={`terminalApp ${paletteClass}`} onClick={() => inputRef.current?.focus()}>
       <div className="terminalToolbar">
-        <div className="terminalLights">
-          <i />
-          <i />
-          <i />
+        <div className="terminalTabActive">
+          <TerminalIcon size={12} />
+          <span>fanguyss@profile-os</span>
         </div>
-        <span>
-          <TerminalIcon size={13} /> FANGUYSS — INTERACTIVE SHELL
-        </span>
-        <small>v2.0</small>
+        <div className="terminalTabActions">
+          <button
+            type="button"
+            className="terminalTabBtn"
+            onClick={(e) => {
+              e.stopPropagation();
+              soundEngine.playTap();
+              setPromptStyle((s) => (s === "starship" ? "hexshell" : "starship"));
+            }}
+            title="Switch prompt style"
+          >
+            {promptStyle === "starship" ? "Starship" : "HexShell"}
+          </button>
+          <button
+            type="button"
+            className="terminalTabPlus"
+            aria-label="Cycle terminal palette"
+            onClick={(e) => {
+              e.stopPropagation();
+              soundEngine.playTap();
+              setThemeIndex((v) => (v + 1) % themes.length);
+            }}
+          >
+            <Plus size={13} />
+          </button>
+        </div>
       </div>
-      <div className="terminalMeta">
-        <span>SESSION: GUEST</span>
-        <span>UTF-8 · {themes[themeIndex].toUpperCase()}</span>
-      </div>
+
       <div className="terminalOutput" ref={outputRef}>
         {entries.map((entry, i) => (
           <div className="terminalEntry" key={i}>
-            {entry.command && (
-              <div className="terminalCommand">
-                <b>fanguyss@profile-os</b>
-                <span>:</span>
-                <em>~</em>
-                <span>$</span> {entry.command}
-              </div>
+            {entry.command &&
+              renderPrompt(entry.promptUsed || promptStyle, entry.cwd || cwd, entry.command, false)}
+            {entry.output && (
+              <pre className={`terminalResult ${entry.tone || ""}`}>{entry.output}</pre>
             )}
-            <pre className={`terminalResult ${entry.tone || ""}`}>{entry.output}</pre>
           </div>
         ))}
-        <div className="terminalInputLine">
-          <b>fanguyss@profile-os</b>
-          <span>:</span>
-          <em>~</em>
-          <span>$</span>
-          <input
-            ref={inputRef}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="type a command…"
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <i className="terminalCursor" />
-        </div>
+        <div className="terminalInputWrap">{renderPrompt(promptStyle, cwd, undefined, true)}</div>
       </div>
+
       <div className="terminalSuggestions">
         {suggestions.map((s) => (
           <button
@@ -510,6 +645,7 @@ export default function TerminalApp({
           </button>
         ))}
       </div>
+
       <div className="terminalFooter">
         <span>↑↓ HISTORY</span>
         <span>TAB AUTOCOMPLETE</span>
@@ -520,7 +656,7 @@ export default function TerminalApp({
             onTheme();
           }}
         >
-          SYSTEM THEME <ArrowUpRight size={11} />
+          OS THEME <ArrowUpRight size={11} />
         </button>
       </div>
     </div>

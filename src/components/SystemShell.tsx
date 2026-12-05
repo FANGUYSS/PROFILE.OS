@@ -7,17 +7,12 @@ import {
   BatteryCharging,
   Bell,
   Bluetooth,
-  Calculator,
   Camera,
   ChevronUp,
-  Compass,
-  FileText,
   Flame,
   Flashlight,
-  Github,
   Globe,
   Layers,
-  Mail,
   Moon,
   Music2,
   Pause,
@@ -34,17 +29,20 @@ import {
   VolumeX,
   Wifi,
   X,
-  Youtube,
 } from "lucide-react";
 import Wallpaper from "./Wallpaper";
 import TerminalApp from "./TerminalApp";
 import DynamicIsland from "./DynamicIsland";
 import LighterOverlay from "./LighterOverlay";
+import AppIcon from "./AppIcon";
 import NotesApp from "./apps/NotesApp";
 import CalculatorApp from "./apps/CalculatorApp";
 import CameraApp from "./apps/CameraApp";
 import BrowserApp from "./apps/BrowserApp";
 import SettingsApp from "./apps/SettingsApp";
+import ArcadeApp from "./apps/ArcadeApp";
+import FocusApp from "./apps/FocusApp";
+import SketchApp from "./apps/SketchApp";
 import { DEFAULT_HOME_WALLPAPER, DEFAULT_LOCK_WALLPAPER, WallpaperId } from "@/lib/wallpapers";
 import {
   APP_SCREENS,
@@ -105,6 +103,84 @@ function isMediaFunctionUrl(url: string | null | undefined): string | null {
   }
 }
 
+interface SwipeNotificationProps {
+  item: NotificationItem;
+  customIcons: Record<string, string>;
+  onOpen: (item: NotificationItem) => void;
+  onDismiss: (id: number) => void;
+  compact?: boolean;
+}
+
+function SwipeNotificationCard({
+  item,
+  customIcons,
+  onOpen,
+  onDismiss,
+  compact = false,
+}: SwipeNotificationProps) {
+  const draggedRef = useRef(false);
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: -10, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, x: 240, scale: 0.92 }}
+      transition={{ duration: 0.2 }}
+      drag="x"
+      dragConstraints={{ left: 0, right: 260 }}
+      dragElastic={0.18}
+      onDragStart={() => {
+        draggedRef.current = true;
+      }}
+      onDragEnd={(_, info) => {
+        if (info.offset.x > 85 || info.velocity.x > 360) {
+          onDismiss(item.id);
+        }
+        window.setTimeout(() => {
+          draggedRef.current = false;
+        }, 50);
+      }}
+      className={`notificationCard ${compact ? "lockNotifCard" : ""}`}
+      onClick={() => {
+        if (draggedRef.current) return;
+        onOpen(item);
+      }}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(item);
+        }
+      }}
+    >
+      <div className="notifIconCol">
+        <AppIcon name={item.app} customUrl={customIcons[item.app]} size="sm" />
+      </div>
+      <div className="notifBodyCol">
+        <div className="notifTopLine">
+          <span className="notifAppName">{item.app.toUpperCase()}</span>
+          <small>{item.time}</small>
+        </div>
+        <strong>{item.title}</strong>
+        <p>{item.message}</p>
+      </div>
+      <button
+        type="button"
+        className="notifDismissBtn"
+        aria-label={`Dismiss ${item.title}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onDismiss(item.id);
+        }}
+      >
+        <X size={13} />
+      </button>
+    </motion.div>
+  );
+}
+
 export default function SystemShell() {
   const osRootRef = useRef<HTMLElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -112,6 +188,7 @@ export default function SystemShell() {
   const pendingAutoPlayRef = useRef(false);
   const touchStart = useRef({ x: 0, y: 0, time: 0 });
   const homeTapRef = useRef(0);
+  const hudTimerRef = useRef<number | null>(null);
 
   const [screen, setScreen] = useState<Screen>("boot");
   const [panel, setPanel] = useState<Panel>(null);
@@ -136,6 +213,10 @@ export default function SystemShell() {
   const [torchOn, setTorchOn] = useState(false);
   const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
   const [batteryCharging, setBatteryCharging] = useState(false);
+  const [unlockPulse, setUnlockPulse] = useState(0);
+  const [hudPill, setHudPill] = useState<{ kind: "volume" | "brightness"; value: number } | null>(
+    null
+  );
 
   const [musicTrack, setMusicTrack] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -145,7 +226,18 @@ export default function SystemShell() {
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [latestNotification, setLatestNotification] = useState<NotificationItem | null>(null);
-  const [recentApps, setRecentApps] = useState<AppScreen[]>(["terminal", "projects", "music"]);
+  const [recentApps, setRecentApps] = useState<AppScreen[]>([
+    "terminal",
+    "projects",
+    "arcade",
+    "music",
+  ]);
+
+  // Focus timer state (runs across OS)
+  const [focusTotalSec, setFocusTotalSec] = useState(25 * 60);
+  const [focusRemainingSec, setFocusRemainingSec] = useState(25 * 60);
+  const [focusRunning, setFocusRunning] = useState(false);
+  const [focusLabel, setFocusLabel] = useState("Focus 25m");
 
   const [customIcons, setCustomIcons] = useState<Record<string, string>>({});
   const [customApps, setCustomApps] = useState<CustomApp[]>([]);
@@ -167,28 +259,95 @@ export default function SystemShell() {
 
   // Virtual Lighter overlay state
   const [lighterOpen, setLighterOpen] = useState(false);
-  const [burnStats, setBurnStats] = useState({ lit: false, burnCount: 0, intensity: 0 });
+  const [burnStats, setBurnStats] = useState({ lit: false, burnPct: 0, intensity: 0 });
   const [restoreSignal, setRestoreSignal] = useState(0);
 
-  const pushNotification = useCallback((title: string, message: string, target?: Screen) => {
-    const item: NotificationItem = {
-      id: Date.now() + Math.random(),
-      title,
-      message,
-      time: new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
-      target,
-    };
-    setNotifications((v) => [item, ...v].slice(0, 30));
-    setLatestNotification(item);
+  const pushNotification = useCallback(
+    (app: string, title: string, message: string, target?: Screen) => {
+      const item: NotificationItem = {
+        id: Date.now() + Math.random(),
+        app,
+        title,
+        message,
+        time: new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
+        target,
+      };
+      setNotifications((v) => [item, ...v].slice(0, 30));
+      setLatestNotification(item);
+    },
+    []
+  );
+
+  const dismissNotification = useCallback((id: number) => {
+    soundEngine.playDismiss();
+    setNotifications((v) => v.filter((item) => item.id !== id));
   }, []);
 
-  // Clock
+  const showHud = useCallback((kind: "volume" | "brightness", value: number) => {
+    setHudPill({ kind, value });
+    if (hudTimerRef.current) window.clearTimeout(hudTimerRef.current);
+    hudTimerRef.current = window.setTimeout(() => setHudPill(null), 1300);
+  }, []);
+
+  // Clock + Seed realistic initial app notifications
   useEffect(() => {
     setMounted(true);
     setTime(new Date());
+    const nowLabel = new Date().toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    setNotifications([
+      {
+        id: 101,
+        app: "Terminal",
+        title: "Starship shell ready",
+        message: "Tap to open Terminal · Try 'neofetch', 'prompt' or 'lighter'",
+        time: nowLabel,
+        target: "terminal",
+      },
+      {
+        id: 102,
+        app: "Projects",
+        title: "FANGUYSS / PROFILE.OS",
+        message: "Tap to browse live GitHub repositories & updates",
+        time: nowLabel,
+        target: "projects",
+      },
+      {
+        id: 103,
+        app: "Notes",
+        title: "Welcome scratchpad",
+        message: "New: Arcade (Snake & 2048), Focus Timer & Sketchpad added",
+        time: nowLabel,
+        target: "notes",
+      },
+    ]);
     const timer = window.setInterval(() => setTime(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Focus timer background tick
+  useEffect(() => {
+    if (!focusRunning) return;
+    const id = window.setInterval(() => {
+      setFocusRemainingSec((prev) => {
+        if (prev <= 1) {
+          setFocusRunning(false);
+          soundEngine.playChime();
+          pushNotification(
+            "Focus",
+            `${focusLabel} complete`,
+            "Timer finished! Tap to start a break or reset.",
+            "focus"
+          );
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [focusRunning, focusLabel, pushNotification]);
 
   // Real device battery when supported
   useEffect(() => {
@@ -408,7 +567,7 @@ export default function SystemShell() {
         credentials: "include",
       });
     } catch {
-      // Ignore cleanup network failures
+      // Ignore cleanup failures
     }
   };
 
@@ -449,7 +608,7 @@ export default function SystemShell() {
         setCustomSongs((v) => [...v, ...added]);
         setMusicTrack(firstNewIndex);
         setUploadMessage(`${added.length} song(s) uploaded. Publish settings to share them.`);
-        pushNotification("Music library updated", `${added.length} track(s) added.`, "music");
+        pushNotification("Music", "Library updated", `${added.length} track(s) added.`, "music");
       } else {
         setUploadMessage("Choose supported audio files.");
       }
@@ -475,7 +634,6 @@ export default function SystemShell() {
       void deleteSharedMediaIfBlob(removed.coverUrl);
     }
     setUploadMessage("Song removed from the draft. Publish settings to apply globally.");
-    pushNotification("Track removed", "Removed from draft playlist.", "music");
   };
 
   const saveSongCover = async (key: string, file: File) => {
@@ -667,29 +825,24 @@ export default function SystemShell() {
   }, [screen]);
 
   // Navigation helpers
-  const openApp = useCallback(
-    (app: Screen) => {
-      soundEngine.playAppOpen();
-      setScreen(app);
-      if (APP_SCREENS.includes(app as AppScreen)) {
-        const typed = app as AppScreen;
-        setRecentApps((prev) => [typed, ...prev.filter((a) => a !== typed)].slice(0, 8));
-      }
-      if (app !== "switcher" && app !== "home" && app !== "drawer" && app !== "widgets") {
-        const title = APP_TITLES[app as AppScreen] || app;
-        pushNotification("App opened", `${title} is now active.`, app);
-      }
-    },
-    [pushNotification]
-  );
+  const openApp = useCallback((app: Screen) => {
+    soundEngine.playAppOpen();
+    setScreen(app);
+    if (APP_SCREENS.includes(app as AppScreen)) {
+      const typed = app as AppScreen;
+      setRecentApps((prev) => [typed, ...prev.filter((a) => a !== typed)].slice(0, 8));
+    }
+  }, []);
 
-  const unlockPhone = useCallback(
-    (target: Screen = "home") => {
-      soundEngine.playUnlock();
-      setScreen(target);
-    },
-    []
-  );
+  const unlockPhone = useCallback((target: Screen = "home") => {
+    soundEngine.playUnlock();
+    setUnlockPulse((n) => n + 1);
+    setScreen(target);
+    if (APP_SCREENS.includes(target as AppScreen)) {
+      const typed = target as AppScreen;
+      setRecentApps((prev) => [typed, ...prev.filter((a) => a !== typed)].slice(0, 8));
+    }
+  }, []);
 
   const lockPhone = useCallback(() => {
     soundEngine.playLock();
@@ -697,11 +850,24 @@ export default function SystemShell() {
     setScreen("lock");
   }, []);
 
+  const handleOpenNotification = useCallback(
+    (item: NotificationItem) => {
+      soundEngine.playTap();
+      setPanel(null);
+      if (!item.target) return;
+      if (screen === "lock") {
+        unlockPhone(item.target);
+      } else {
+        openApp(item.target);
+      }
+    },
+    [screen, unlockPhone, openApp]
+  );
+
   const openLighter = useCallback(() => {
     setPanel(null);
     setLighterOpen(true);
-    pushNotification("Lighter lit", "Hold & drag flame over anything to burn it.");
-  }, [pushNotification]);
+  }, []);
 
   const restoreBurn = useCallback(() => {
     setRestoreSignal((n) => n + 1);
@@ -728,23 +894,24 @@ export default function SystemShell() {
         pendingAutoPlayRef.current = false;
         audioRef.current?.pause();
         setIsPlaying(false);
-        pushNotification("Playback paused", activeSong?.name || "Music player", "music");
         return;
       }
       if (!playlist.length) return;
       pendingAutoPlayRef.current = true;
       if (action === "next" || action === "previous") {
-        setMusicTrack((v) => (v + (action === "next" ? 1 : playlist.length - 1)) % playlist.length);
+        const nextIdx = (musicTrack + (action === "next" ? 1 : playlist.length - 1)) % playlist.length;
+        setMusicTrack(nextIdx);
+        pushNotification("Music", "Now Playing", playlist[nextIdx]?.name || "Track", "music");
       } else if (audioRef.current) {
         void audioRef.current
           .play()
           .then(() => setIsPlaying(true))
           .catch(() => {
-            pushNotification("Playback unavailable", "Could not start audio playback.", "music");
+            pushNotification("Music", "Playback unavailable", "Could not start audio.", "music");
           });
       }
     },
-    [activeSong?.name, playlist.length, pushNotification]
+    [musicTrack, playlist, pushNotification]
   );
 
   useEffect(() => {
@@ -784,7 +951,11 @@ export default function SystemShell() {
   const handleTouchStart = (e: React.TouchEvent) => {
     if (lighterOpen) return;
     const target = e.target as HTMLElement;
-    if (target.closest("button,a,input,textarea,select,label,[role='button'],video,audio")) {
+    if (
+      target.closest(
+        "button,a,input,textarea,select,label,[role='button'],video,audio,.notificationCard,.sketchCanvas"
+      )
+    ) {
       touchStart.current = { x: 0, y: 0, time: 0 };
       return;
     }
@@ -912,31 +1083,33 @@ export default function SystemShell() {
     : "--:--";
   const isAppWindow = APP_SCREENS.includes(screen as AppScreen);
 
-  const renderAppGlyph = (name: string) => {
-    if (customIcons[name]) {
-      return <img className="customAppIcon" src={customIcons[name]} alt="" />;
-    }
-    const glyphMap: Record<string, React.ReactNode> = {
-      Terminal: <Terminal size={22} />,
-      Projects: <Layers size={22} />,
-      About: <Smartphone size={22} />,
-      Skills: <span>✦</span>,
-      Experience: <span>◈</span>,
-      Social: <span>@</span>,
-      Music: <Music2 size={22} />,
-      Notes: <FileText size={22} />,
-      Calculator: <Calculator size={22} />,
-      Camera: <Camera size={22} />,
-      Browser: <Compass size={22} />,
-      Lighter: <Flame size={22} className="lighterIconFlame" />,
-      Settings: <Settings size={22} />,
-      YouTube: <Youtube size={22} />,
-      GitHub: <Github size={22} />,
-      Instagram: <span>◎</span>,
-      Email: <Mail size={22} />,
-    };
-    return <span className="appGlyph">{glyphMap[name] || "✳"}</span>;
-  };
+  const drawerEntries: Array<[string, string]> = [
+    ["Terminal", "terminal"],
+    ["Projects", "projects"],
+    ["About", "about"],
+    ["Skills", "skills"],
+    ["Experience", "experience"],
+    ["Social", "social"],
+    ["Music", "music"],
+    ["Lighter", "lighter"],
+    ["Notes", "notes"],
+    ["Calculator", "calculator"],
+    ["Camera", "camera"],
+    ["Browser", "browser"],
+    ["Arcade", "arcade"],
+    ["Focus", "focus"],
+    ["Sketch", "sketch"],
+    ["Settings", "settings"],
+    ["YouTube", "youtube"],
+    ["GitHub", "github"],
+    ["Instagram", "social"],
+    ["Email", "social"],
+    ["Spotify", "https://open.spotify.com"],
+    ["CodePen", "https://codepen.io"],
+    ["Discord", "https://discord.com/users/1237229822371958908"],
+    ["Source", "https://github.com/FANGUYSS/PROFILE.OS"],
+    ...customApps.map((app) => [app.name, app.url] as [string, string]),
+  ];
 
   return (
     <main
@@ -966,7 +1139,7 @@ export default function SystemShell() {
             const nextIdx = (musicTrack + 1) % playlist.length;
             pendingAutoPlayRef.current = true;
             setMusicTrack(nextIdx);
-            pushNotification("Now playing", playlist[nextIdx]?.name || "Next track", "music");
+            pushNotification("Music", "Now Playing", playlist[nextIdx]?.name || "Next track", "music");
           } else {
             setIsPlaying(false);
           }
@@ -995,6 +1168,17 @@ export default function SystemShell() {
               setTorchOn((v) => !v);
             }}
             latestNotification={latestNotification}
+            focusState={{
+              running: focusRunning,
+              remainingSec: focusRemainingSec,
+              label: focusLabel,
+            }}
+            onToggleFocus={() => {
+              soundEngine.playToggle(!focusRunning);
+              setFocusRunning((v) => !v);
+            }}
+            unlockPulse={unlockPulse}
+            customIcons={customIcons}
           />
         )}
 
@@ -1013,6 +1197,25 @@ export default function SystemShell() {
           </span>
         </span>
       </header>
+
+      {/* Floating Volume / Brightness iOS HUD Pill */}
+      <AnimatePresence>
+        {hudPill && (
+          <motion.div
+            key={hudPill.kind}
+            className="osHudPill glassCard"
+            initial={{ opacity: 0, y: -12, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12, scale: 0.94 }}
+          >
+            {hudPill.kind === "brightness" ? <Sun size={15} /> : <Volume2 size={15} />}
+            <div className="osHudTrack">
+              <div className="osHudFill" style={{ width: `${hudPill.value}%` }} />
+            </div>
+            <small>{hudPill.value}%</small>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence mode="wait">
         {screen === "boot" && (
@@ -1073,6 +1276,25 @@ export default function SystemShell() {
               <div>{timeText}</div>
               <p>{dateText}</p>
             </div>
+
+            {/* Interactive Lock Screen Notifications */}
+            {notifications.length > 0 && (
+              <div className="lockNotifStack" aria-label="Lock screen notifications">
+                <AnimatePresence>
+                  {notifications.slice(0, 2).map((item) => (
+                    <SwipeNotificationCard
+                      key={item.id}
+                      item={item}
+                      customIcons={customIcons}
+                      onOpen={handleOpenNotification}
+                      onDismiss={dismissNotification}
+                      compact
+                    />
+                  ))}
+                </AnimatePresence>
+              </div>
+            )}
+
             <div className="lockBottom">
               <div className="lockShortcuts">
                 <button
@@ -1089,10 +1311,7 @@ export default function SystemShell() {
                 <button
                   type="button"
                   aria-label="Open Camera"
-                  onClick={() => {
-                    soundEngine.playUnlock();
-                    openApp("camera");
-                  }}
+                  onClick={() => unlockPhone("camera")}
                 >
                   <Camera size={20} />
                 </button>
@@ -1115,8 +1334,10 @@ export default function SystemShell() {
             transition={OS_SPRING}
           >
             <div className="homeGestureHint">
-              <span>PROFILE.OS</span>
-              <small>Swipe left for widgets · Swipe up for apps</small>
+              <div className="homeHintBadge">
+                <strong>PROFILE.OS</strong>
+                <small>Swipe left for widgets · Swipe up for apps</small>
+              </div>
               <div className="homeQuickActions">
                 <button type="button" className="lockAgain" onClick={lockPhone}>
                   Lock
@@ -1309,26 +1530,7 @@ export default function SystemShell() {
               </div>
             </div>
             <div className="drawerGrid">
-              {[
-                ["Terminal", "terminal"],
-                ["Projects", "projects"],
-                ["About", "about"],
-                ["Skills", "skills"],
-                ["Experience", "experience"],
-                ["Social", "social"],
-                ["Music", "music"],
-                ["Lighter", "lighter"],
-                ["Notes", "notes"],
-                ["Calculator", "calculator"],
-                ["Camera", "camera"],
-                ["Browser", "browser"],
-                ["Settings", "settings"],
-                ["YouTube", "youtube"],
-                ["GitHub", "github"],
-                ["Instagram", "social"],
-                ["Email", "social"],
-                ...customApps.map((app) => [app.name, app.url] as [string, string]),
-              ].map(([n, a]) => (
+              {drawerEntries.map(([n, a]) => (
                 <button
                   type="button"
                   className="appIcon"
@@ -1361,7 +1563,7 @@ export default function SystemShell() {
                     openApp(a as Screen);
                   }}
                 >
-                  {renderAppGlyph(n)}
+                  <AppIcon name={n} customUrl={customIcons[n]} size="lg" />
                   <span>{n}</span>
                 </button>
               ))}
@@ -1401,7 +1603,7 @@ export default function SystemShell() {
                         type="button"
                         aria-label={`Close ${APP_TITLES[app]}`}
                         onClick={() => {
-                          soundEngine.playTap();
+                          soundEngine.playDismiss();
                           setRecentApps((prev) => prev.filter((item) => item !== app));
                         }}
                       >
@@ -1413,6 +1615,11 @@ export default function SystemShell() {
                       className="switcherPreview"
                       onClick={() => openApp(app)}
                     >
+                      <AppIcon
+                        name={APP_TITLES[app]}
+                        customUrl={customIcons[APP_TITLES[app]]}
+                        size="md"
+                      />
                       <span>{APP_TITLES[app]}</span>
                       <small>Tap to resume</small>
                     </button>
@@ -1430,7 +1637,7 @@ export default function SystemShell() {
               type="button"
               className="panelAction"
               onClick={() => {
-                soundEngine.playTap();
+                soundEngine.playDismiss();
                 setRecentApps([]);
                 setScreen("home");
               }}
@@ -1698,13 +1905,51 @@ export default function SystemShell() {
             {screen === "calculator" && <CalculatorApp />}
             {screen === "camera" && <CameraApp />}
             {screen === "browser" && <BrowserApp onOpenLighter={openLighter} />}
+            {screen === "arcade" && (
+              <ArcadeApp
+                onHighScore={(game, score) => {
+                  pushNotification(
+                    "Arcade",
+                    `New ${game} high score!`,
+                    `Reached ${score} points. Tap to keep playing.`,
+                    "arcade"
+                  );
+                }}
+              />
+            )}
+            {screen === "focus" && (
+              <FocusApp
+                remainingSec={focusRemainingSec}
+                totalSec={focusTotalSec}
+                running={focusRunning}
+                onStartPause={() => {
+                  soundEngine.playToggle(!focusRunning);
+                  setFocusRunning((v) => !v);
+                }}
+                onSelectPreset={(seconds, label) => {
+                  setFocusRunning(false);
+                  setFocusTotalSec(seconds);
+                  setFocusRemainingSec(seconds);
+                  setFocusLabel(label);
+                }}
+                onReset={() => {
+                  soundEngine.playTap();
+                  setFocusRunning(false);
+                  setFocusRemainingSec(focusTotalSec);
+                }}
+              />
+            )}
+            {screen === "sketch" && <SketchApp onOpenLighter={openLighter} />}
 
             {screen === "settings" && (
               <SettingsApp
                 dark={dark}
                 onToggleDark={toggleTheme}
                 brightness={brightness}
-                onChangeBrightness={setBrightness}
+                onChangeBrightness={(val) => {
+                  setBrightness(val);
+                  showHud("brightness", val);
+                }}
                 soundEffects={soundEffects}
                 onToggleSoundEffects={() => {
                   const next = !soundEffects;
@@ -1783,6 +2028,16 @@ export default function SystemShell() {
                       <span>
                         {musicTrack + 1} OF {playlist.length} TRACKS
                       </span>
+                      <div className={`musicSpectrum ${isPlaying ? "playing" : ""}`} aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -1885,54 +2140,39 @@ export default function SystemShell() {
                 <div className="notificationHeaderActions">
                   <span>
                     {notifications.length
-                      ? `${notifications.length} recent notifications`
+                      ? `${notifications.length} notifications · swipe right to clear`
                       : "All caught up"}
                   </span>
                   <button
                     type="button"
-                    onClick={() => setNotifications([])}
+                    onClick={() => {
+                      soundEngine.playDismiss();
+                      setNotifications([]);
+                    }}
                     disabled={!notifications.length}
                   >
                     Clear all
                   </button>
                 </div>
                 {notifications.length ? (
-                  notifications.map((item) => (
-                    <button
-                      type="button"
-                      className="notification notificationButton"
-                      key={item.id}
-                      onClick={() => {
-                        soundEngine.playTap();
-                        setPanel(null);
-                        if (item.target) setScreen(item.target);
-                      }}
-                    >
-                      <Bell />
-                      <div>
-                        <strong>{item.title}</strong>
-                        <p>{item.message}</p>
-                        <small>{item.time}</small>
-                      </div>
-                    </button>
-                  ))
+                  <AnimatePresence>
+                    {notifications.map((item) => (
+                      <SwipeNotificationCard
+                        key={item.id}
+                        item={item}
+                        customIcons={customIcons}
+                        onOpen={handleOpenNotification}
+                        onDismiss={dismissNotification}
+                      />
+                    ))}
+                  </AnimatePresence>
                 ) : (
                   <div className="emptyNotifications">
                     <Bell />
                     <strong>No new notifications</strong>
-                    <p>App activity and music events will appear here.</p>
+                    <p>Terminal, music, focus timer, and arcade updates will appear here.</p>
                   </div>
                 )}
-                <button
-                  type="button"
-                  className="panelAction"
-                  onClick={() => {
-                    setPanel(null);
-                    openApp("music");
-                  }}
-                >
-                  Open music
-                </button>
                 <button
                   type="button"
                   className="panelAction"
@@ -2021,7 +2261,11 @@ export default function SystemShell() {
                     min="45"
                     max="100"
                     value={brightness}
-                    onChange={(e) => setBrightness(+e.target.value)}
+                    onChange={(e) => {
+                      const val = +e.target.value;
+                      setBrightness(val);
+                      showHud("brightness", val);
+                    }}
                     aria-label="Brightness"
                   />
                 </div>
@@ -2032,7 +2276,11 @@ export default function SystemShell() {
                     min="0"
                     max="100"
                     value={volume}
-                    onChange={(e) => setVolume(+e.target.value)}
+                    onChange={(e) => {
+                      const val = +e.target.value;
+                      setVolume(val);
+                      showHud("volume", val);
+                    }}
                     aria-label="Volume"
                   />
                 </div>

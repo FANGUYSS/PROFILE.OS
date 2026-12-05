@@ -9,11 +9,14 @@ import {
   Pause,
   Play,
   RotateCcw,
+  ScanFace,
   SkipBack,
   SkipForward,
   Sparkles,
+  Timer,
   X,
 } from "lucide-react";
+import AppIcon from "./AppIcon";
 import type { NotificationItem, Screen, Song } from "@/lib/types";
 import { soundEngine } from "@/lib/sound";
 
@@ -23,13 +26,23 @@ interface DynamicIslandProps {
   onMusicControl: (action: "play" | "pause" | "next" | "previous") => void;
   onOpenScreen: (screen: Screen) => void;
   lighterOpen: boolean;
-  burnStats: { lit: boolean; burnCount: number; intensity: number };
+  burnStats: { lit: boolean; burnPct: number; intensity: number };
   onRestoreBurn: () => void;
   onCloseLighter: () => void;
   onOpenLighter: () => void;
   torchOn: boolean;
   onToggleTorch: () => void;
   latestNotification: NotificationItem | null;
+  focusState: { running: boolean; remainingSec: number; label: string };
+  onToggleFocus: () => void;
+  unlockPulse: number;
+  customIcons: Record<string, string>;
+}
+
+function fmtSec(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 export default function DynamicIsland({
@@ -45,26 +58,42 @@ export default function DynamicIsland({
   torchOn,
   onToggleTorch,
   latestNotification,
+  focusState,
+  onToggleFocus,
+  unlockPulse,
+  customIcons,
 }: DynamicIslandProps) {
   const [expanded, setExpanded] = useState(false);
   const [toast, setToast] = useState<NotificationItem | null>(null);
+  const [faceIdActive, setFaceIdActive] = useState(false);
 
   useEffect(() => {
     if (!latestNotification) return;
     setToast(latestNotification);
-    const id = window.setTimeout(() => setToast(null), 3000);
+    const id = window.setTimeout(() => setToast(null), 3200);
     return () => window.clearTimeout(id);
   }, [latestNotification]);
 
-  const mode = toast
-    ? "toast"
-    : lighterOpen
-      ? "lighter"
-      : isPlaying && activeSong
-        ? "music"
-        : torchOn
-          ? "torch"
-          : "idle";
+  useEffect(() => {
+    if (unlockPulse <= 0) return;
+    setFaceIdActive(true);
+    const id = window.setTimeout(() => setFaceIdActive(false), 1250);
+    return () => window.clearTimeout(id);
+  }, [unlockPulse]);
+
+  const mode = faceIdActive
+    ? "faceid"
+    : toast
+      ? "toast"
+      : lighterOpen
+        ? "lighter"
+        : isPlaying && activeSong
+          ? "music"
+          : focusState.running
+            ? "focus"
+            : torchOn
+              ? "torch"
+              : "idle";
 
   return (
     <div className="dynamicIslandWrap">
@@ -121,16 +150,39 @@ export default function DynamicIsland({
                   <div className="islandMeta">
                     <Flame size={16} className="islandFlameIcon" />
                     <div>
-                      <strong>{burnStats.lit ? "Lighter Active" : "Lighter Closed"}</strong>
-                      <small>{burnStats.burnCount} item(s) scorched</small>
+                      <strong>{burnStats.lit ? "Lighter Lit" : "Lighter Closed"}</strong>
+                      <small>{burnStats.burnPct}% surface charred</small>
                     </div>
                   </div>
                   <div className="islandActions">
-                    <button type="button" onClick={onRestoreBurn} title="Heal burn">
+                    <button type="button" onClick={onRestoreBurn} title="Restore burned surface">
                       <RotateCcw size={13} />
                     </button>
                     <button type="button" onClick={onCloseLighter} title="Exit lighter">
                       <X size={13} />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {focusState.running && (
+                <div className="islandRow">
+                  <div
+                    className="islandMeta islandClickable"
+                    onClick={() => {
+                      setExpanded(false);
+                      onOpenScreen("focus");
+                    }}
+                  >
+                    <Timer size={16} className="islandFocusIcon" />
+                    <div>
+                      <strong>{focusState.label}</strong>
+                      <small>{fmtSec(focusState.remainingSec)} remaining</small>
+                    </div>
+                  </div>
+                  <div className="islandActions">
+                    <button type="button" onClick={onToggleFocus} aria-label="Pause timer">
+                      <Pause size={13} />
                     </button>
                   </div>
                 </div>
@@ -188,9 +240,7 @@ export default function DynamicIsland({
                 <button
                   type="button"
                   className={torchOn ? "active" : ""}
-                  onClick={() => {
-                    onToggleTorch();
-                  }}
+                  onClick={onToggleTorch}
                 >
                   <Flashlight size={12} /> {torchOn ? "Torch On" : "Torch"}
                 </button>
@@ -205,6 +255,17 @@ export default function DynamicIsland({
                 </button>
               </div>
             </motion.div>
+          ) : mode === "faceid" ? (
+            <motion.div
+              key="faceid"
+              className="islandCompact"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <ScanFace size={13} className="islandFaceIcon" />
+              <span className="islandLabel">Face ID ✓</span>
+            </motion.div>
           ) : mode === "toast" && toast ? (
             <motion.div
               key="toast"
@@ -213,9 +274,8 @@ export default function DynamicIsland({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
             >
-              <span className="islandDot" />
+              <AppIcon name={toast.app} customUrl={customIcons[toast.app]} size="sm" />
               <span className="islandLabel">{toast.title}</span>
-              <small className="islandSub">{toast.message}</small>
             </motion.div>
           ) : mode === "lighter" ? (
             <motion.div
@@ -227,7 +287,7 @@ export default function DynamicIsland({
             >
               <Flame size={12} className="islandFlameIcon" />
               <span className="islandLabel">
-                {burnStats.burnCount > 0 ? `BURNING · ${burnStats.burnCount}` : "LIGHTER LIT"}
+                {burnStats.burnPct > 0 ? `BURN · ${burnStats.burnPct}%` : "LIGHTER"}
               </span>
             </motion.div>
           ) : mode === "music" && activeSong ? (
@@ -250,6 +310,17 @@ export default function DynamicIsland({
                 <i />
               </span>
             </motion.div>
+          ) : mode === "focus" ? (
+            <motion.div
+              key="focus"
+              className="islandCompact"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <Timer size={12} className="islandFocusIcon" />
+              <span className="islandLabel">{fmtSec(focusState.remainingSec)}</span>
+            </motion.div>
           ) : mode === "torch" ? (
             <motion.div
               key="torch"
@@ -259,7 +330,7 @@ export default function DynamicIsland({
               exit={{ opacity: 0 }}
             >
               <Flashlight size={12} className="islandTorchIcon" />
-              <span className="islandLabel">FLASHLIGHT ON</span>
+              <span className="islandLabel">TORCH ON</span>
             </motion.div>
           ) : (
             <motion.div
