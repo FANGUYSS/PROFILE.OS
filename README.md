@@ -77,11 +77,6 @@ Weather uses Open-Meteo and asks the visitor for browser location permission. If
 
 The Projects app fetches the public, non-fork repositories from `https://api.github.com/users/FANGUYSS/repos?per_page=100&sort=updated`. It does not invent or hardcode projects. If GitHub is unavailable, it links to the profile repositories page.
 
-
-## Phase 1–7 completion scope
-
-This build brings the OS foundation, boot/lock flow, immersive wallpaper layers, home → widgets → app drawer navigation, system panels, applications, and final mobile-focused polish into one project.
-
 ### Navigation
 - Boot / Hello → lock screen → swipe up to unlock.
 - Empty wallpaper home → swipe left to reveal widgets.
