@@ -2,7 +2,7 @@
 
 A phone-like personal operating system wrapped around the original interactive developer portfolio. Built with Next.js 15, React 19, TypeScript and Motion.
 
-## Phase 2+ — phone experience & interactive upgrades
+## Phone experience & interactive upgrades
 
 - Boot → lock screen (interactive drag-to-unlock, working flashlight & camera shortcuts) → clean wallpaper-only home → swipe left to widgets → swipe up to the app drawer → double-tap home bar for Recent App Switcher.
 - Dynamic Island live pill at the top showing Now Playing equalizer/controls, active Lighter burn status, torch state, and quick notification banners.
